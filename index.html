@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Letters</title>
+<meta name="claude:search" content="A map game for learning IATA airport codes. Explore over 1,700 airports on a zoomable world map with country borders, choose which ones to practise by ticking a list or tapping the map, share the choice as a link, find the airport for a code, or type the code for a highlighted airport. Clean white map with a yellow airport sign. Geography quiz, flashcards, spaced repetition.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #131514);
+  --land: light-dark(#e9ebe7, #282c29);
+  --border: light-dark(#a3a9a1, #5d655f);
+  --ink: light-dark(#16181a, #f1f3ef);
+  --muted: light-dark(#646a65, #9ea69f);
+  --line: light-dark(#dfe2dd, #313633);
+  --hover: light-dark(#f3f4f1, #1d201e);
+  --sign: #ffd21f;
+  --on-sign: #16181a;
+  --right: light-dark(#0b7f47, #55cf90);
+  --wrong: light-dark(#cc2f27, #ff8076);
+  --code: "B612 Mono", ui-monospace, Menlo, Consolas, monospace;
+  --text: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.5 var(--text);
+  display: grid;
+  grid-template: "brand map" auto "modes map" auto "card map" minmax(0, 1fr) "prog map" auto / 380px minmax(0, 1fr);
+}
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+h1 { grid-area: brand; margin: 0; padding: 22px 24px 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+
+.modes { grid-area: modes; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 24px 20px; padding: 3px; gap: 3px; background: var(--land); border-radius: 10px; }
+.modes button { height: 40px; border-radius: 7px; font-weight: 600; font-size: 15px; color: var(--muted); }
+.modes button:hover { color: var(--ink); }
+.modes [aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+
+.card { grid-area: card; display: flex; flex-direction: column; overflow: hidden; }
+.sign { position: relative; flex: none; height: 168px; display: flex; align-items: center; justify-content: center; background: var(--sign); color: var(--on-sign); font: 700 116px/1 var(--code); }
+.sign span { width: .72em; height: 1.08em; display: grid; place-items: center; border-bottom: 6px solid transparent; }
+.sign.entry { gap: 12px; }
+.sign.entry span { border-color: rgb(22 24 26 / .28); }
+.sign.entry:focus-within span.next { border-color: var(--on-sign); }
+.sign span.miss { background: linear-gradient(#cc2f27, #cc2f27) 50% 100% / calc(100% - 10px) 6px no-repeat border-box; }
+.sign.score { font-size: 84px; }
+.sign.score span { width: auto; }
+.sign.pick { height: 68px; justify-content: space-between; gap: 12px; padding-inline: 24px; font: 700 20px/1.2 var(--text); }
+.sign.pick .btn { min-height: 44px; border: 0; background: var(--on-sign); color: var(--sign); font-size: 16px; }
+.sign input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; }
+.sign.pop span { animation: pop .32s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.sign.pop span:nth-of-type(2) { animation-delay: .05s; }
+.sign.pop span:nth-of-type(3) { animation-delay: .1s; }
+@keyframes pop { from { transform: translateY(14px); opacity: 0; } }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.body > * { flex: none; }
+h2 { margin: 0; font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.sub { color: var(--muted); margin-top: 4px; }
+.head { display: flex; align-items: flex-start; gap: 4px; }
+.head > div { flex: 1; }
+.icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; }
+.icon:hover { background: var(--hover); }
+.head .icon { margin-top: -6px; }
+.head .icon:last-child { margin-right: -10px; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.from { font-size: 20px; line-height: 1.5; color: var(--muted); }
+.from b { font-weight: 700; color: var(--on-sign); background: var(--sign); padding: 1px 2px; border-radius: 2px; }
+.level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+.level .btn { min-height: 40px; padding: 0 14px; margin-left: auto; color: var(--ink); }
+.level .quiet { margin-left: auto; min-height: 40px; }
+.dot { --fill: 0%; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ink); background: linear-gradient(to top, var(--sign) var(--fill), transparent var(--fill)); }
+
+.list { border-top: 1px solid var(--line); padding-top: 14px; }
+.list input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.list input::placeholder { color: var(--muted); opacity: 1; }
+.list h3 { display: flex; justify-content: space-between; margin: 18px 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.list h3 span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.row { width: calc(100% + 20px); margin-inline: -10px; min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: 8px; }
+.row:hover { background: var(--hover); }
+.row[aria-current="true"] { background: var(--land); }
+.row code { font: 700 15px/1 var(--code); width: 2.2em; }
+.row span { flex: 1; }
+.more { margin-top: 14px; width: 100%; }
+.body:has(.tools) { gap: 0; padding-top: 14px; }
+.tools { position: sticky; top: -14px; z-index: 1; display: grid; gap: 10px; padding: 12px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.tools input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.tools input::placeholder { color: var(--muted); opacity: 1; }
+.tools div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tools .btn { min-height: 44px; padding: 0 10px; }
+.tools .btn:disabled { color: var(--muted); border-color: var(--line); background: none; cursor: default; }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-inline: -10px; padding: 4px 10px; border-radius: 8px; line-height: 1.25; cursor: pointer; }
+.tick:hover { background: var(--hover); }
+.tick code { font: 700 15px/1 var(--code); width: 2.2em; }
+.tick span { flex: 1; }
+.tick small { display: block; font-size: 14px; color: var(--muted); }
+.tick.group { margin-top: 10px; font-weight: 600; }
+.tick.group small { display: inline; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tick input { -webkit-appearance: none; appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--muted); border-radius: 6px; background: var(--bg) center / 14px no-repeat; cursor: pointer; }
+.tick input:checked, .tick input:indeterminate { background-color: var(--sign); border-color: var(--ink); }
+.tick input:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2316181a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7.5l3.2 3.2L12 3.5'/%3E%3C/svg%3E"); }
+.tick input:indeterminate { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' stroke='%2316181a' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3 7h8'/%3E%3C/svg%3E"); }
+.quiet { color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.quiet:hover { color: var(--ink); }
+.reset { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 15px; }
+
+.steps { display: flex; gap: 4px; }
+.steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.steps .ok { background: var(--right); }
+.steps .no { background: var(--wrong); }
+.steps .now { background: var(--ink); }
+.verdict { display: flex; gap: 8px; font-weight: 600; }
+.verdict svg { flex: none; margin-top: 2px; stroke-width: 2.5; }
+.verdict.ok { color: var(--right); }
+.verdict.no { color: var(--wrong); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { min-height: 46px; padding: 0 18px; border-radius: 9px; font-weight: 600; border: 1px solid var(--border); }
+.btn:hover { background: var(--hover); }
+.btn.main { flex: 1 0 100%; background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn.main:hover { opacity: .88; }
+.btn.main:disabled { background: var(--land); border-color: var(--land); color: var(--muted); opacity: 1; cursor: default; }
+.actions .btn:not(.main) { flex: 1; }
+.keys { display: none; gap: 5px; flex-direction: column; }
+.keys div { display: flex; justify-content: center; gap: 4px; }
+.keys button { flex: 0 1 34px; height: 42px; border-radius: 6px; background: var(--land); font-weight: 600; display: grid; place-items: center; }
+.keys button:active { background: var(--border); }
+.keys .del { flex-basis: 50px; }
+
+.prog { grid-area: prog; padding: 14px 24px 20px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 14px; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { flex: 1; height: 8px; border-radius: 4px; background: var(--land); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--sign); border-radius: 4px; transition: width .4s; }
+
+.map { grid-area: map; position: relative; overflow: hidden; border-left: 1px solid var(--line); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+canvas.hit { cursor: pointer; }
+canvas:focus-visible { outline-offset: -4px; }
+.regions, .zoom, .amount { position: absolute; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .07); }
+.regions { top: 16px; left: 16px; max-width: calc(100% - 32px); display: flex; gap: 2px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+.regions::-webkit-scrollbar { display: none; }
+.regions button { flex: none; height: 38px; padding: 0 13px; border-radius: 7px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.regions button:hover { background: var(--hover); }
+.regions [aria-pressed="true"], .regions [aria-pressed="true"]:hover { background: var(--ink); color: var(--bg); }
+.regions button:focus-visible { outline-offset: -3px; }
+.amount { top: 76px; left: 16px; display: flex; align-items: center; gap: 14px; height: 46px; max-width: calc(100% - 32px); padding: 0 4px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.amount label { white-space: nowrap; min-width: 158px; }
+.amount button { flex: none; height: 38px; padding: 0 14px; border-radius: 7px; background: var(--ink); color: var(--bg); font-weight: 600; white-space: nowrap; }
+.amount button:hover { opacity: .88; }
+[data-picking] .amount [data-do="pick"] { display: none; }
+.amount .share { display: flex; align-items: center; gap: 7px; margin-left: -8px; padding: 0 12px 0 10px; background: none; color: var(--ink); }
+.amount .share:hover { background: var(--hover); opacity: 1; }
+[data-picking] .amount .share { margin-left: 0; }
+.amount input { -webkit-appearance: none; appearance: none; flex: 0 1 200px; width: 200px; height: 44px; margin: 0; background: none; cursor: pointer; --track: linear-gradient(to right, var(--ink) var(--at, 0%), var(--line) var(--at, 0%)); }
+.amount input:focus-visible { outline-offset: -6px; border-radius: 12px; }
+.amount input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+.amount input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+.amount input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--sign); border: 2.5px solid var(--ink); }
+.amount input::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: var(--sign); border: 2.5px solid var(--ink); }
+.zoom { right: 16px; bottom: 16px; display: grid; }
+.zoom .icon + .icon { border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.zoom .icon:nth-child(2) { border-radius: 0; }
+.toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 152px); padding: 10px 16px; border-radius: 9px; background: var(--ink); color: var(--bg); font-size: 15px; line-height: 1.35; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.toast.on { opacity: 1; visibility: visible; }
+.toast button { margin: -8px -8px -8px 10px; padding: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.toast button:focus-visible { outline-color: var(--bg); outline-offset: -2px; }
+
+@media (hover: none), (max-width: 760px) { .keys { display: flex; } }
+@media (max-width: 1000px) and (min-width: 761px) { body { grid-template-columns: 330px minmax(0, 1fr); } .amount .wide { display: none; } .amount .share { padding: 0 9px; } }
+@media (max-width: 760px) {
+  body { grid-template: "brand prog" auto "modes modes" auto "map map" minmax(0, 1fr) "card card" min(392px, 57%) / auto minmax(0, 1fr); }
+  h1 { padding: 12px 16px 0; font-size: 18px; white-space: nowrap; }
+  .prog { border: 0; padding: 12px 16px 0; gap: 10px; font-size: 14px; }
+  .modes { margin: 10px 16px; }
+  .map { border: 0; border-top: 1px solid var(--line); }
+  .sign { height: 88px; font-size: 66px; }
+  .sign span { border-bottom-width: 5px; }
+  .sign.score { font-size: 54px; }
+  .body { padding: 14px 16px; gap: 10px; }
+  h2 { font-size: 21px; }
+  .sub { margin-top: 2px; }
+  .from { font-size: 18px; }
+  .actions { flex-wrap: nowrap; }
+  .actions .btn { padding-inline: 8px; white-space: nowrap; }
+  .actions .btn.main { flex: 1.3; order: 1; }
+  .regions { top: 10px; left: 10px; max-width: calc(100% - 20px); }
+  .zoom { right: 10px; bottom: 10px; }
+  .zoom .icon:nth-child(-n+2) { display: none; }
+  .amount { top: auto; bottom: 10px; left: 10px; right: 66px; max-width: none; gap: 10px; padding-left: 12px; font-size: 14px; }
+  .amount label { min-width: 0; flex: 1; }
+  .amount input, .wide { display: none; }
+  .amount .share { margin-left: -4px; padding: 0 9px; }
+  [data-picking] .amount label { flex: none; }
+  [data-picking] .amount input { display: block; flex: 1; width: 0; }
+  .sign.pick { height: 58px; font-size: 18px; padding-inline: 16px; }
+  .tools { gap: 8px; padding: 8px 0 10px; }
+  [data-busy] .amount { display: none; }
+  .toast { bottom: 66px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<h1>Three Letters</h1>
+<nav class="modes" id="modes" aria-label="Mode">
+  <button data-mode="explore">Explore</button>
+  <button data-mode="find">Find it</button>
+  <button data-mode="name">Name it</button>
+</nav>
+<section class="card" aria-label="Airport">
+  <div class="sign" id="sign"></div>
+  <div class="body" id="body"></div>
+</section>
+<div class="prog"><div class="bar" aria-hidden="true"><i id="bar"></i></div><span id="count"></span></div>
+<main class="map" id="map">
+  <canvas id="canvas" tabindex="0" role="application" aria-label="World map. Use the arrow keys to move between airports and Enter to choose one."></canvas>
+  <nav class="regions" id="regions" aria-label="Region"></nav>
+  <div class="amount"><label for="size" id="sizeText"></label><input type="range" id="size" min="0" step="1"><button data-do="pick">Choose<span class="wide"> airports</span></button><button class="share" data-do="share" aria-label="Share these airports"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3M6.5 6.5L10 3l3.5 3.5M6 9H4v8h12V9h-2"/></svg><span class="wide">Share</span></button></div>
+  <div class="zoom">
+    <button class="icon" id="zin" aria-label="Zoom in"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+    <button class="icon" id="zout" aria-label="Zoom out"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+    <button class="icon" id="zfit" aria-label="Show the whole region"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</main>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="airports.js"></script>
+<script src="map-base.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const touch = matchMedia('(hover: none)');
+const phone = matchMedia('(max-width: 760px)');
+
+const CUT = -168.4;
+const project = (lon, lat) => [
+  ((lon < CUT ? lon + 360 : lon) - CUT) / 360,
+  0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI),
+];
+for (const a of AIRPORTS) [a.x, a.y] = project(a.lon, a.lat);
+const byCode = Object.fromEntries(AIRPORTS.map(a => [a.code, a]));
+const inRegion = Object.fromEntries(REGIONS.map(([id]) => [id, AIRPORTS.filter(a => a.region === id)]));
+for (const list of Object.values(inRegion)) list.forEach((a, i) => { a.share = (i + 0.5) / Math.sqrt(list.length); });
+const ranked = { ...inRegion, all: [...AIRPORTS].sort((a, b) => a.share - b.share) };
+const regionName = Object.fromEntries([['all', 'World'], ...REGIONS]);
+const km = (a, b) => Math.round(d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * 6371);
+
+/* ---------- saved progress ---------- */
+
+const KEY = 'three-letters-v1';
+const LEARNED = 3;
+const LEVEL_TEXT = ['Not practised yet', 'Getting there', 'Almost learned. Type it in Name it.', 'Learned'];
+const REVIEW_AFTER = [0, 10 * 60e3, 24 * 3600e3, 4 * 24 * 3600e3];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+let prog = saved.prog || {};
+const S = {
+  mode: ['explore', 'find', 'name'].includes(saved.mode) ? saved.mode : 'explore',
+  region: regionName[saved.region] ? saved.region : 'all',
+  on: savedPicks(), picking: false, before: null,
+  sel: 'ORD', query: '', resetting: false,
+  round: null, phase: 'ask', picked: null, typed: '', hinted: false, answeredAt: 0,
+};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ prog, mode: S.mode, region: S.region, on: [...S.on] })); } catch {} };
+const level = code => prog[code]?.l ?? 0;
+
+function savedPicks() {
+  if (saved.on) return new Set(saved.on.filter(c => byCode[c]));
+  // Earlier versions kept a separate choice per region: either a number (the busiest N) or a list of codes.
+  const old = saved.picks || {};
+  const codes = id => Array.isArray(old[id]) ? old[id].filter(c => byCode[c]) : busiest(id, old[id] ?? 50);
+  const world = codes('all');
+  return new Set(REGIONS.flatMap(([id]) => {
+    const here = world.filter(c => byCode[c].region === id);
+    return old[id] === undefined ? here : Array.isArray(old.all) ? [...codes(id), ...here] : codes(id);
+  }));
+}
+function busiest(id, n) { return ranked[id].slice(0, n).map(a => a.code); }
+function isBusiest(id) { return busiest(id, ranked[id].filter(a => S.on.has(a.code)).length).every(c => S.on.has(c)); }
+const here = a => S.region === 'all' || a.region === S.region;
+
+let inPool = [], inSet = new Set(), decoys = [];
+function refreshPool() {
+  const all = ranked[S.region];
+  inPool = AIRPORTS.filter(a => here(a) && S.on.has(a.code));
+  inSet = new Set(inPool);
+  // A short hand-picked list would make "Find it" trivial, so neighbours join the map as wrong answers.
+  const near = new Set();
+  if (inPool.length < 12) for (const a of inPool) for (const b of d3.sort(all, b => gap(a, b)).slice(1, 4)) if (!inSet.has(b)) near.add(b);
+  decoys = [...near];
+}
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+refreshPool();
+const pool = () => inPool;
+function shown() {
+  if (S.picking) return ranked[S.region];
+  if (S.mode === 'find') return [...inPool, ...decoys];
+  return S.mode === 'explore' && !inSet.has(byCode[S.sel]) ? [...inPool, byCode[S.sel]] : inPool;
+}
+
+const current = () => S.picking ? null : S.mode === 'explore' ? byCode[S.sel] : S.round && S.phase !== 'done' ? byCode[S.round.queue[S.round.i]] : null;
+
+/* ---------- map ---------- */
+
+const K_MAX = 80000, DETAIL_FROM = 6000;
+let W = 0, H = 0, dpr = 1, view = d3.zoomIdentity, refit = null, hover = null, focusCode = null, C = {};
+
+const tileCache = new Map();
+function tilePath(src, key, kind) {
+  const id = src.n + kind + key;
+  if (!tileCache.has(id)) {
+    const path = new Path2D();
+    for (const pts of src.tiles[key][kind] || []) {
+      let x = pts[0], y = pts[1];
+      path.moveTo(x, y);
+      for (let i = 2; i < pts.length; i += 2) path.lineTo(x += pts[i], y += pts[i + 1]);
+      if (kind !== 'b') path.closePath();
+    }
+    tileCache.set(id, path);
+  }
+  return tileCache.get(id);
+}
+
+let detailAsked = false;
+function loadDetail() {
+  if (detailAsked) return;
+  detailAsked = true;
+  const s = document.createElement('script');
+  s.src = 'map-detail.js';
+  s.onload = redraw;
+  document.head.append(s);
+}
+
+function readColors() {
+  const probe = document.createElement('i');
+  document.body.append(probe);
+  for (const n of ['bg', 'land', 'border', 'ink', 'muted', 'sign', 'on-sign', 'right', 'wrong']) {
+    probe.style.color = `var(--${n})`;
+    C[n] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+}
+
+const px = a => [a.x * view.k + view.x, a.y * view.k + view.y];
+const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const onScreen = a => { const [x, y] = px(a); return x > -60 && y > -60 && x < W + 60 && y < H + 60; };
+function radius() {
+  const n = S.picking ? ranked[S.region].length : inPool.length, small = n > 600 ? 2.6 : n > 250 ? 3.2 : 4;
+  return Math.max(small, Math.min(7.5, small + Math.log2(view.k / 1000) * 1.1));
+}
+
+const CELL = 48;
+function boxGrid() {
+  const cells = new Map();
+  const some = ([x0, y0, x1, y1], test) => {
+    for (let x = Math.floor(x0 / CELL); x <= Math.floor(x1 / CELL); x++)
+      for (let y = Math.floor(y0 / CELL); y <= Math.floor(y1 / CELL); y++) if (test(`${x},${y}`)) return true;
+    return false;
+  };
+  return {
+    add: b => { some(b, k => { cells.has(k) ? cells.get(k).push(b) : cells.set(k, [b]); }); },
+    hits: b => some(b, k => cells.get(k)?.some(o => o[4] !== b[4] && overlaps(o, b))),
+  };
+}
+
+function drawLand() {
+  const src = view.k > DETAIL_FROM && window.MAP_DETAIL || MAP_BASE;
+  const { n, q } = src, s = view.k / q, keys = [];
+  const t0 = v => Math.max(0, Math.floor(v * n)), t1 = v => Math.min(n - 1, Math.floor(v * n));
+  for (let y = t0(-view.y / view.k); y <= t1((H - view.y) / view.k); y++)
+    for (let x = t0(-view.x / view.k); x <= t1((W - view.x) / view.k); x++)
+      if (src.tiles[`${x},${y}`]) keys.push(`${x},${y}`);
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * view.x, dpr * view.y);
+  ctx.fillStyle = C.land;
+  for (const k of keys) ctx.fill(tilePath(src, k, 'l'));
+  ctx.fillStyle = C.bg;
+  for (const k of keys) ctx.fill(tilePath(src, k, 'w'));
+  ctx.strokeStyle = C.border;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.min(1.5, 0.7 + Math.max(0, Math.log2(view.k / 1200)) * 0.18) / s;
+  for (const k of keys) ctx.stroke(tilePath(src, k, 'b'));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function labelledCodes() {
+  if (S.picking || S.mode === 'explore') return new Set(shown().map(a => a.code));
+  if (S.phase === 'done') return new Set(S.round.queue);
+  if (S.phase === 'answer') return new Set([current().code, S.picked].filter(Boolean));
+  return new Set();
+}
+
+function placeCodes(airports, r) {
+  const boxes = boxGrid();
+  for (const a of airports) { const [x, y] = px(a); boxes.add([x - r - 1, y - r - 1, x + r + 1, y + r + 1, a.code]); }
+  const first = S.picking ? [hover, focusCode] : [S.mode === 'explore' ? S.sel : current()?.code, S.picked, hover], show = labelledCodes(), out = [];
+  const order = [...airports].sort((a, b) => first.includes(b.code) - first.includes(a.code) || (S.picking && inSet.has(b) - inSet.has(a)) || a.share - b.share);
+  for (const a of order) {
+    if (!show.has(a.code)) continue;
+    const [x, y] = px(a), key = first.includes(a.code), w = key ? 42 : 30, h = key ? 22 : 14, g = r + 5;
+    for (const [cx, cy] of [[x + g + w / 2, y], [x - g - w / 2, y], [x, y - g - h / 2], [x, y + g + h / 2]]) {
+      const b = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, a.code];
+      if (x < W && b[2] > W && !key) continue;
+      if (!(key && a.code !== hover) && boxes.hits(b)) continue;
+      out.push({ a, cx, cy, w, h, key });
+      boxes.add(b);
+      break;
+    }
+  }
+  return { out, boxes };
+}
+
+function drawCountries(boxes) {
+  if (view.k < 2200) return;
+  ctx.font = `500 ${view.k > 9000 ? 14 : 12.5}px "Hanken Grotesk", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = C.muted;
+  for (const [name, x, y, w] of MAP_BASE.labels) {
+    const sx = x * view.k + view.x, sy = y * view.k + view.y;
+    if (sx < -80 || sx > W + 80 || sy < -10 || sy > H + 10) continue;
+    const tw = ctx.measureText(name).width;
+    if (tw > w * view.k * 0.92) continue;
+    const b = [sx - tw / 2 - 4, sy - 9, sx + tw / 2 + 4, sy + 9];
+    if (boxes.hits(b)) continue;
+    boxes.add(b);
+    ctx.fillText(name, sx, sy);
+  }
+}
+
+function drawRoute(from, to, t) {
+  const at = d3.geoInterpolate([from.lon, from.lat], [to.lon, to.lat]);
+  ctx.beginPath();
+  let last = null;
+  for (let i = 0; i <= 80 * t; i++) {
+    const [x, y] = project(...at(i / 80));
+    if (last === null || Math.abs(x - last) > 0.5) ctx.moveTo(x * view.k + view.x, y * view.k + view.y);
+    else ctx.lineTo(x * view.k + view.x, y * view.k + view.y);
+    last = x;
+  }
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([2, 6]);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+}
+
+function drawDot(a, r, { ring, faded, fill, plain }) {
+  const [x, y] = px(a);
+  if (x < -40 || y < -40 || x > W + 40 || y > H + 40) return;
+  ctx.globalAlpha = faded ? 0.55 : 1;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = fill || C.bg; ctx.fill();
+  const l = level(a.code);
+  if (!fill && !plain && l) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = C.sign;
+    ctx.fillRect(x - r, y + r - 2 * r * l / LEARNED, 2 * r, 2 * r);
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.min(1.75, r / 2.2); ctx.stroke();
+  if (ring) { ctx.beginPath(); ctx.arc(x, y, r + 4.5, 0, 7); ctx.lineWidth = 2; ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+
+function drawPulse(a, r, now) {
+  const [x, y] = px(a), p = calm.matches ? 0.5 : (now % 1600) / 1600;
+  ctx.globalAlpha = calm.matches ? 0.7 : 0.9 * (1 - p);
+  ctx.beginPath(); ctx.arc(x, y, r + 26 * p, 0, 7); ctx.fillStyle = C.sign; ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+let queued = false;
+function redraw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(draw);
+}
+
+function draw(now) {
+  queued = false;
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+  if (view.k > DETAIL_FROM * 0.7) loadDetail();
+  drawLand();
+
+  const airports = shown().filter(onScreen), r = radius(), cur = current(), asking = S.phase === 'ask', { out, boxes } = placeCodes(airports, r);
+  drawCountries(boxes);
+  const reveal = cur && (S.mode === 'name' || (S.mode === 'find' && !asking));
+  const since = performance.now() - S.answeredAt;
+  if (cur && S.mode === 'find' && S.phase === 'answer' && S.picked && S.picked !== cur.code)
+    drawRoute(byCode[S.picked], cur, calm.matches ? 1 : Math.min(1, since / 700));
+  if (reveal) drawPulse(cur, r, now);
+
+  const onTop = a => (a === cur) + (a.code === S.picked) + (a.code === hover);
+  for (const a of [...airports.filter(a => !onTop(a)), ...d3.sort(airports.filter(onTop), onTop)]) {
+    const isCur = cur === a;
+    if (S.picking) {
+      const on = inSet.has(a);
+      drawDot(a, on ? r + 0.5 : r - 0.5, { ring: a.code === hover || a.code === focusCode, faded: !on, fill: on ? C.sign : null, plain: true });
+      continue;
+    }
+    if (reveal && isCur) continue;
+    drawDot(a, r, {
+      ring: a.code === hover || a.code === focusCode || (S.mode === 'explore' && isCur),
+      faded: reveal && a.code !== S.picked,
+      fill: S.mode === 'find' && S.phase === 'answer' && a.code === S.picked ? C.wrong : null,
+    });
+  }
+  if (reveal) {
+    const fill = asking ? C.ink : S.round.results.at(-1) ? C.right : C.ink;
+    drawDot(cur, r + 2, { fill });
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const { a, cx, cy, w, h, key } of out) {
+    ctx.font = `700 ${key ? 14 : 12}px "B612 Mono", monospace`;
+    if (key) {
+      const main = a === cur;
+      ctx.fillStyle = main ? C.sign : C.ink;
+      ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 4); ctx.fill();
+      ctx.fillStyle = main ? C['on-sign'] : C.bg;
+    } else {
+      ctx.strokeStyle = C.bg; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.strokeText(a.code, cx, cy + 0.5);
+      ctx.fillStyle = S.picking && !inSet.has(a) ? C.muted : C.ink;
+    }
+    ctx.fillText(a.code, cx, cy + 0.5);
+  }
+  if (!calm.matches && reveal && (asking || since < 4000)) redraw();
+}
+
+const zoom = d3.zoom()
+  .scaleExtent([300, K_MAX])
+  .translateExtent([[-0.15, -0.12], [1.15, 0.95]])
+  .filter(e => (!e.ctrlKey || e.type === 'wheel') && !e.button && !(e.type === 'dblclick' && nearest(e).length))
+  .on('zoom', e => { view = e.transform; if (e.sourceEvent) refit = null; redraw(); });
+const layer = d3.select(canvas).call(zoom);
+
+function go(target, animate = true) {
+  refit = target;
+  const { cx, cy, k } = target();
+  const t = zoom.constrain()(d3.zoomIdentity.translate(W / 2 - cx * k, H / 2 - cy * k).scale(k), [[0, 0], [W, H]], zoom.translateExtent());
+  if (animate && !calm.matches) layer.transition().duration(850).call(zoom.transform, t);
+  else layer.interrupt().call(zoom.transform, t);
+}
+function fit(list, kCap = K_MAX) {
+  return () => {
+    const [x0, x1] = d3.extent(list, a => a.x), [y0, y1] = d3.extent(list, a => a.y);
+    const side = Math.min(90, W * 0.12), above = phone.matches ? 70 : Math.min(136, H * 0.22), below = phone.matches && (S.picking || S.mode === 'explore') ? 64 : Math.min(60, H * 0.2);
+    const k = Math.max(zoom.scaleExtent()[0], Math.min(kCap, (W - 2 * side) / (x1 - x0 || 1e-6), (H - above - below) / (y1 - y0 || 1e-6)));
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 - (above - below) / 2 / k, k };
+  };
+}
+function withoutOutliers(list) {
+  if (list.length < 100) return list;
+  const [x0, x1, y0, y1] = [['x', .005], ['x', .995], ['y', .005], ['y', .995]].map(([k, p]) => d3.quantile(list, p, a => a[k]));
+  return list.filter(a => a.x >= x0 && a.x <= x1 && a.y >= y0 && a.y <= y1);
+}
+const fitRegion = animate => go(fit(withoutOutliers(shown()), 9000), animate);
+const closest = (a, list) => Math.min(...list.filter(b => b !== a).map(b => gap(a, b)));
+const separate = list => Math.min(K_MAX, 28 / Math.min(...list.map(a => closest(a, list))));
+
+function flyToAirport(a) {
+  const k = Math.max(3200, Math.min(9000, fit(pool())().k * 1.4));
+  const near = closest(a, shown()), need = near * k < 22 ? 28 / near : k;
+  go(() => ({ cx: a.x, cy: a.y, k: Math.min(K_MAX, need) }));
+}
+
+function nearest(e) {
+  const [mx, my] = d3.pointer(e, canvas), reach = touch.matches ? 26 : 16;
+  return shown().map(a => { const [x, y] = px(a); return { a, d: Math.hypot(x - mx, y - my) }; })
+    .filter(o => o.d <= reach).sort((p, q) => p.d - q.d).map(o => o.a);
+}
+
+function chooseOnMap(a, crowdCheck) {
+  if (!S.picking && (S.mode === 'name' || (S.mode === 'find' && S.phase !== 'ask'))) return;
+  const crowd = shown().filter(b => gap(a, b) * view.k < Math.max(touch.matches ? 20 : 11, radius() * 1.9));
+  if (crowdCheck && crowd.length > 1 && view.k < K_MAX * 0.95) {
+    const group = shown().filter(b => gap(a, b) * view.k < 26);
+    go(fit(group, separate(group)));
+    toast('These are close together. Zoomed in so you can choose.');
+    return;
+  }
+  if (S.picking) {
+    setPicked([a.code], !inSet.has(a));
+    $('body').querySelector(`[value="${a.code}"]`)?.scrollIntoView({ block: 'center' });
+    $('live').textContent = `${a.city} ${inSet.has(a) ? 'selected' : 'cleared'}`;
+  } else if (S.mode === 'explore') select(a.code, false);
+  else answer(a.code === current().code, a.code);
+}
+canvas.addEventListener('click', e => { const [a] = nearest(e); if (a) chooseOnMap(a, true); });
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  const live = S.picking || S.mode === 'explore' || (S.mode === 'find' && S.phase === 'ask');
+  const code = live ? nearest(e)[0]?.code ?? null : null;
+  if (code !== hover) { hover = code; canvas.classList.toggle('hit', !!code); redraw(); }
+});
+canvas.addEventListener('pointerleave', () => { hover = null; redraw(); });
+canvas.addEventListener('blur', () => { focusCode = null; redraw(); });
+canvas.addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step && e.key !== 'Enter') return;
+  if (!S.picking && (S.mode === 'name' || (S.mode === 'find' && S.phase !== 'ask'))) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const order = [...shown()].sort((a, b) => a.x - b.x);
+  if (step) {
+    const i = order.findIndex(a => a.code === focusCode);
+    const a = order[(i + step + order.length) % order.length];
+    focusCode = a.code;
+    $('live').textContent = `${a.city}, ${a.country}`;
+    const [x, y] = px(a);
+    if (x < 40 || y < 70 || x > W - 40 || y > H - 40) go(() => ({ cx: a.x, cy: a.y, k: view.k }));
+    redraw();
+  } else if (focusCode) chooseOnMap(byCode[focusCode], false);
+});
+
+let toastTimer;
+function toast(text, undo, ms = undo ? 7000 : 2600) {
+  const el = $('toast');
+  el.textContent = text;
+  if (undo) {
+    const b = document.createElement('button');
+    b.textContent = 'Undo';
+    b.onclick = () => { hideToast(); undo(); };
+    el.append(b);
+  }
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, ms);
+}
+const hideToast = () => $('toast').classList.remove('on');
+
+/* ---------- rounds ---------- */
+
+function startRound() {
+  const now = Date.now();
+  const rank = a => {
+    const p = prog[a.code], l = level(a.code);
+    return (p && now - p.t < REVIEW_AFTER[l] ? 10 : 0) + l + Math.random() * 1.5;
+  };
+  const picks = pool().map(a => [rank(a), a.code]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(p => p[1]);
+  S.round = { queue: d3.shuffle(picks), size: picks.length, i: 0, results: [], missed: [] };
+  ask();
+}
+
+function ask() {
+  Object.assign(S, { phase: 'ask', picked: null, typed: '', hinted: false });
+  hover = focusCode = null;
+  if (S.mode === 'name') flyToAirport(current()); else fitRegion();
+  render();
+  if (S.mode === 'name') $('entry').focus({ preventScroll: true });
+}
+
+function answer(ok, given) {
+  const a = current(), R = S.round, p = prog[a.code] ??= { l: 0, t: 0 };
+  if (!ok) p.l = Math.max(0, p.l - 1);
+  else if (!S.hinted) p.l = Math.max(p.l, Math.min(p.l + 1, S.mode === 'find' ? LEARNED - 1 : LEARNED));
+  p.t = Date.now();
+  save();
+  R.results.push(ok);
+  if (!ok && !R.missed.includes(a.code)) {
+    R.missed.push(a.code);
+    R.queue.splice(Math.min(R.i + 4, R.queue.length), 0, a.code);
+  }
+  Object.assign(S, { phase: 'answer', answeredAt: performance.now() });
+  hover = null;
+  canvas.classList.remove('hit');
+  if (S.mode === 'find') {
+    S.picked = given;
+    const shown = [a, byCode[given]].filter(Boolean), at = shown.map(px);
+    const out = at.some(([x, y]) => x < 50 || y < 70 || x > W - 50 || y > H - 40);
+    const tight = !ok && given && Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1]) < 44;
+    if (out || tight) shown.length > 1 ? go(fit(shown, Math.min(separate(shown) * 3, 30000))) : flyToAirport(a);
+  }
+  render();
+  $('live').textContent = `${$('body').querySelector('.verdict').textContent} ${a.code}, ${a.city}.`;
+  $('next').focus({ preventScroll: true });
+}
+
+function next() {
+  if (S.phase !== 'answer' || performance.now() - S.answeredAt < 250) return;
+  S.round.i++;
+  if (S.round.i < S.round.queue.length) return ask();
+  S.phase = 'done';
+  fitRegion();
+  render();
+  $('again').focus({ preventScroll: true });
+}
+
+function submit() {
+  if (S.mode !== 'name' || S.phase !== 'ask' || S.typed.length < 3) return;
+  answer(S.typed === current().code, S.typed);
+}
+
+function type(text) {
+  if (S.phase !== 'ask') return;
+  S.typed = text.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+  if (S.hinted && S.typed[0] !== current().code[0]) S.typed = (current().code[0] + S.typed.replace(current().code[0], '')).slice(0, 3);
+  $('entry').value = S.typed;
+  drawCells();
+}
+
+/* ---------- panel ---------- */
+
+const icon = d => `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = { ok: icon('M4 10.5l4 4 8-9'), no: icon('M5 5l10 10M15 5L5 15'), prev: icon('M12 4l-6 6 6 6'), next: icon('M8 4l6 6-6 6'), del: icon('M7 5h10v10H7l-5-5zM10 8l4 4M14 8l-4 4') };
+const dot = code => `<i class="dot" style="--fill:${level(code) / LEARNED * 100}%"></i>`;
+const practice = a => inSet.has(a)
+  ? `${dot(a.code)}${LEVEL_TEXT[level(a.code)]}<button class="quiet" data-do="drop">Remove from practice</button>`
+  : `Not in your practice set<button class="btn" data-do="add">Add to practice</button>`;
+const story = a => `<div><p class="from">${a.from.replace(/\[(.+?)\]/g, '<b>$1</b>')}</p>${a.note ? `<p>${a.note}</p>` : ''}</div>`;
+const label = a => !a.clue ? a.city : a.name.includes(a.city) ? a.name : `${a.city} ${a.name}`;
+const place = a => `${a.name}, ${a.country}`;
+const letters = (code, cls = () => '') => [...code].map((l, i) => `<span class="${cls(i)}">${l}</span>`).join('');
+
+function setSign(html, cls = '') {
+  const el = $('sign');
+  el.className = 'sign';
+  el.innerHTML = html;
+  void el.offsetWidth;
+  el.className = `sign ${cls}`;
+}
+function drawCells() {
+  $('sign').querySelectorAll('span').forEach((s, i) => {
+    s.textContent = S.typed[i] || '';
+    s.className = i === Math.min(S.typed.length, 2) ? 'next' : '';
+  });
+  $('check').disabled = S.typed.length < 3;
+}
+
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[łøıđ]/g, c => ({ ł: 'l', ø: 'o', ı: 'i', đ: 'd' })[c]);
+const single = s => s.replace(/(.)\1+/g, '$1');
+function matcher(query) {
+  const q = plain(query), loose = q.length > 3 ? single(q) : null;
+  return a => a.search.includes(q) || (loose && single(a.search).includes(loose));
+}
+for (const a of AIRPORTS) a.search = plain([a.code, a.city, a.name, a.country, a.aka, a.from.replace(/[[\]]/g, '')].join(' '));
+function rowsFor(list) {
+  return list.map(a => `<button class="row" data-code="${a.code}" aria-current="${S.mode === 'explore' && a.code === S.sel}"><code>${a.code}</code><span>${label(a)}</span>${dot(a.code)}</button>`).join('');
+}
+function renderList() {
+  const q = S.query.trim(), list = q ? AIRPORTS.filter(matcher(q)) : pool();
+  $('rows').innerHTML = REGIONS.map(([id, name]) => {
+    const part = list.filter(a => a.region === id);
+    const tally = q ? '' : `<span>${part.filter(a => level(a.code) === LEARNED).length} of ${part.length} learned</span>`;
+    return part.length ? `<h3>${name}${tally}</h3>${rowsFor(part)}` : '';
+  }).join('') || `<p class="sub">No airport matches that. Try a city, country or code.</p>`;
+  if (!q) $('rows').insertAdjacentHTML('beforeend', '<button class="btn more" data-do="pick">Choose airports</button>');
+}
+function renderReset() {
+  $('reset').innerHTML = S.resetting
+    ? '<span>Erase all progress?</span><button class="quiet" data-do="erase">Erase</button><button class="quiet" data-do="keep">Keep</button>'
+    : Object.keys(prog).length ? '<button class="quiet" data-do="reset">Reset progress</button>' : '';
+}
+
+function renderExplore() {
+  const a = byCode[S.sel];
+  setSign(letters(a.code), 'pop');
+  $('body').innerHTML = `
+    <div class="head"><div><h2>${a.city}</h2><p class="sub">${place(a)}</p></div>
+      <button class="icon" data-do="prev" aria-label="Previous airport">${ICON.prev}</button>
+      <button class="icon" data-do="fwd" aria-label="Next airport">${ICON.next}</button></div>
+    ${story(a)}
+    <div class="level">${practice(a)}</div>
+    <div class="list"><input id="search" type="search" placeholder="Find a city or code" aria-label="Find a city or code" autocomplete="off"><div id="rows"></div><div class="reset" id="reset"></div></div>`;
+  $('search').value = S.query;
+  renderList();
+  renderReset();
+}
+
+function steps() {
+  const R = S.round;
+  return `<div class="steps" role="img" aria-label="Question ${R.i + 1} of ${R.queue.length}">${R.queue.map((_, i) => `<i class="${i < R.results.length ? (R.results[i] ? 'ok' : 'no') : i === R.i ? 'now' : ''}"></i>`).join('')}</div>`;
+}
+
+function renderAsk() {
+  const a = current();
+  if (S.mode === 'find') {
+    setSign(letters(a.code), 'pop');
+    $('body').innerHTML = `${steps()}<div><h2>Where is this airport?</h2><p class="sub">Pick its dot on the map.</p></div>
+      <div class="actions"><button class="btn" data-do="giveup">Show me</button></div>`;
+    return;
+  }
+  setSign('<span></span><span></span><span></span><input id="entry" maxlength="3" inputmode="none" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Airport code, three letters">', 'entry');
+  const keys = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r, i) => `<div>${[...r].map(l => `<button data-key="${l}">${l}</button>`).join('')}${i === 2 ? `<button class="del" data-key="del" aria-label="Delete">${ICON.del}</button>` : ''}</div>`).join('');
+  $('body').innerHTML = `${steps()}<div><h2>${a.clue || a.city}</h2><p class="sub">Type its code.</p></div>
+    <div class="keys">${keys}</div>
+    <div class="actions"><button class="btn main" id="check" data-do="check" disabled>Check</button>
+      <button class="btn" data-do="hint">First letter</button><button class="btn" data-do="giveup">Show me</button></div>`;
+  drawCells();
+}
+
+function renderAnswer() {
+  const a = current(), ok = S.round.results.at(-1), given = S.mode === 'find' ? S.picked : S.typed;
+  const other = byCode[given];
+  const text = ok ? 'Right'
+    : S.mode === 'find' ? (other ? `That's ${other.city} (${other.code}), ${km(other, a).toLocaleString('en')} km away` : 'Here it is')
+    : given.length < 3 || given === a.code ? 'Here it is'
+    : other ? `${given} is ${other.city}` : `You typed ${given}`;
+  const marked = !ok && S.mode === 'name' && given.length === 3;
+  setSign(letters(a.code, i => marked && given[i] !== a.code[i] ? 'miss' : ''), 'pop');
+  $('body').innerHTML = `${steps()}<p class="verdict ${ok ? 'ok' : 'no'}">${ok ? ICON.ok : ICON.no}${text}</p>
+    <div><h2>${a.city}</h2><p class="sub">${place(a)}</p></div>${story(a)}
+    <div class="actions"><button class="btn main" id="next" data-do="next">${S.round.i + 1 < S.round.queue.length ? 'Next' : 'Finish round'}</button></div>`;
+}
+
+function renderDone() {
+  const R = S.round, good = R.size - R.missed.length;
+  setSign(`<span>${good}/${R.size}</span>`, 'score pop');
+  $('body').innerHTML = `<div><h2>${R.missed.length ? 'Round finished' : 'Every one right'}</h2><p class="sub">${good} of ${R.size} right on the first try.</p></div>
+    <div class="actions"><button class="btn main" id="again" data-do="again">New round</button>
+      <button class="btn" data-mode="${S.mode === 'find' ? 'name' : 'find'}">${S.mode === 'find' ? 'Switch to Name it' : 'Switch to Find it'}</button></div>
+    ${R.missed.length ? `<div class="list"><h3>Worth another look</h3>${rowsFor(R.missed.map(c => byCode[c]))}</div>` : ''}`;
+}
+
+const scopeName = () => S.region === 'all' ? 'the world' : regionName[S.region];
+function renderPicker() {
+  setSign('<p id="pickCount"></p><button class="btn" data-do="done">Done</button>', 'pick');
+  $('body').innerHTML = `<p class="sub">Tick airports here, or tap their dots on the map.</p>
+    <div class="tools"><input id="search" type="search" placeholder="Find a city, country or code" aria-label="Find a city, country or code" autocomplete="off">
+      <div><button class="btn" id="pickAll" data-do="all"></button><button class="btn" id="pickNone" data-do="none"></button></div></div>
+    <div id="ticks"></div>`;
+  $('search').value = S.query;
+  renderTicks();
+}
+function listed() {
+  const q = S.query.trim();
+  return q ? ranked[S.region].filter(matcher(q)) : ranked[S.region];
+}
+function renderTicks() {
+  const list = d3.sort(listed(), (a, b) => a.country.localeCompare(b.country) || a.city.localeCompare(b.city));
+  const rows = part => part.map(a => `<label class="tick"><input type="checkbox" value="${a.code}"><code>${a.code}</code><span>${label(a)}<small>${a.country}</small></span></label>`).join('');
+  const elsewhere = list.length || S.region === 'all' ? 0 : AIRPORTS.filter(matcher(S.query.trim())).length;
+  $('ticks').innerHTML = !list.length
+    ? `<p class="sub more">No match in ${scopeName()}.${elsewhere ? '' : ' Try a city, country or code.'}</p>${elsewhere ? '<button class="btn more" data-region="all">Search the whole world</button>' : ''}`
+    : S.region !== 'all' ? rows(list)
+    : REGIONS.map(([id, name]) => {
+      const part = list.filter(a => a.region === id);
+      return part.length ? `<label class="tick group"><input type="checkbox" data-group="${id}"><span>${name}</span><small></small></label>${rows(part)}` : '';
+    }).join('');
+  syncTicks();
+}
+function syncTicks() {
+  const on = new Set(inPool.map(a => a.code)), list = listed(), n = list.filter(a => on.has(a.code)).length;
+  $('ticks').querySelectorAll('input').forEach(box => {
+    if (!box.dataset.group) { box.checked = on.has(box.value); return; }
+    const part = list.filter(a => a.region === box.dataset.group), some = part.filter(a => on.has(a.code)).length;
+    box.checked = some === part.length;
+    box.indeterminate = some > 0 && some < part.length;
+    box.parentElement.lastElementChild.textContent = `${some} of ${part.length}`;
+  });
+  const some = S.query.trim() && list.length;
+  $('pickAll').textContent = some ? `Select these ${list.length}` : 'Select all';
+  $('pickNone').textContent = some ? `Clear these ${list.length}` : 'Clear all';
+  $('pickAll').disabled = !list.length || n === list.length;
+  $('pickNone').disabled = !n;
+  $('pickCount').textContent = `${count(on.size || 'No')} selected`;
+}
+
+function setPicks(on) {
+  S.on = on;
+  refreshPool();
+  save();
+  if (S.picking) { syncTicks(); renderAmount(); redraw(); }
+}
+function setPicked(codes, on) {
+  const set = new Set(S.on);
+  for (const c of codes) on ? set.add(c) : set.delete(c);
+  setPicks(set);
+}
+function bulk(on) {
+  const before = S.on, own = !isBusiest(S.region), list = listed().filter(a => inSet.has(a) !== on);
+  setPicked(list.map(a => a.code), on);
+  if (own) toast(`${count(list.length)} ${on ? 'selected' : 'cleared'}.`, () => undoPicks(before));
+}
+function undoPicks(before) {
+  setPicks(before);
+  if (!S.picking) enter(S.mode, inPool.length ? S.region : 'all');
+}
+const count = n => `${n} airport${n === 1 ? '' : 's'}`;
+const poolKey = () => inPool.map(a => a.code).join('-');
+function openPicker() {
+  Object.assign(S, { picking: true, query: '', before: poolKey() });
+  hover = focusCode = null;
+  hideToast();
+  fitRegion();
+  render();
+}
+function closePicker() {
+  if (!S.on.size) return toast('Select at least one airport first.');
+  if (!inPool.length) {
+    const empty = scopeName();
+    enter(S.mode, 'all');
+    return toast(`Nothing selected in ${empty}, so this is the whole world.`);
+  }
+  const same = poolKey() === S.before;
+  Object.assign(S, { picking: false, query: '' });
+  hover = focusCode = null;
+  canvas.classList.remove('hit');
+  hideToast();
+  if (S.mode !== 'explore' && !(same && S.round)) return startRound();
+  if (S.mode === 'explore' && !inSet.has(byCode[S.sel])) S.sel = inPool[0].code;
+  if (S.mode === 'name' && S.phase === 'ask') flyToAirport(current()); else fitRegion();
+  render();
+  if (S.mode === 'name' && S.phase === 'ask') { type(S.typed); $('entry').focus({ preventScroll: true }); }
+}
+
+/* ---------- links ---------- */
+
+// A link is a list of codes: #WAW-KBP-PMI. Long runs shorten to a region (#eu) or its busiest N (#eu60).
+function shareLink() {
+  const parts = REGIONS.flatMap(([id]) => {
+    const codes = inPool.filter(a => a.region === id).map(a => a.code);
+    const run = codes.findIndex((c, i) => c !== inRegion[id][i].code), n = run < 0 ? codes.length : run;
+    return n === inRegion[id].length ? id : n > 20 ? [id + n, ...codes.slice(n)] : codes;
+  });
+  return `${location.href.split('#')[0]}#${parts.join('-')}`;
+}
+function readLink(hash) {
+  return hash.slice(1).split('-').flatMap(part => {
+    const [, id, n] = part.match(/^([a-z]{2})(\d*)$/) || [];
+    return inRegion[id] ? busiest(id, n || undefined) : byCode[part.toUpperCase()]?.code || [];
+  });
+}
+async function share() {
+  if (!inPool.length) return toast('Select at least one airport first.');
+  const url = shareLink();
+  if (touch.matches && navigator.share) {
+    try { return await navigator.share({ title: document.title, url }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(`Link copied. It opens ${inPool.length === 1 ? 'this airport' : `these ${inPool.length} airports`}${S.region === 'all' ? '' : ` in ${scopeName()}`}.`, null, 4000);
+  } catch { prompt('Copy this link:', url); }
+}
+function openLink() {
+  if (location.hash.length < 2) return;
+  const on = new Set(readLink(location.hash)), before = S.on, own = !isBusiest('all');
+  history.replaceState(null, '', location.href.split('#')[0]);
+  if (!on.size) return toast("That link doesn't name any airports on this map.", null, 5000);
+  const regions = new Set([...on].map(c => byCode[c].region));
+  S.on = on;
+  enter(S.mode, regions.size === 1 ? [...regions][0] : 'all');
+  toast(`${count(on.size)} from the link${own ? ', in place of your own' : ''}.`, own ? () => undoPicks(before) : null, own ? 15000 : 5000);
+}
+
+function render() {
+  if (S.picking) renderPicker();
+  else if (S.mode === 'explore') renderExplore();
+  else ({ ask: renderAsk, answer: renderAnswer, done: renderDone })[S.phase]();
+  $('body').scrollTop = 0;
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
+  document.querySelectorAll('#regions button').forEach(b => b.setAttribute('aria-pressed', b.dataset.region === S.region));
+  document.body.toggleAttribute('data-picking', S.picking);
+  document.body.toggleAttribute('data-busy', !S.picking && S.mode !== 'explore' && S.phase !== 'done');
+  renderAmount();
+  redraw();
+}
+
+function stops() {
+  const n = ranked[S.region].length, all = [];
+  const step = v => v < 50 ? 5 : v < 100 ? 10 : v < 300 ? 25 : v < 600 ? 50 : 100;
+  for (let v = 5; v + step(v) / 2 < n; v += step(v)) all.push(v);
+  return [...all, n];
+}
+function renderAmount() {
+  const all = stops(), size = inPool.length, total = ranked[S.region].length, own = !isBusiest(S.region);
+  const at = d3.minIndex(all, n => Math.abs(n - size)), along = `${size ? at / (all.length - 1) * 100 : 0}%`;
+  $('sizeText').innerHTML = own || !size ? `<b>${size}</b> of ${total} selected`
+    : size === total ? `All <b>${total}</b> airports`
+    : `<b>${size}</b> ${S.region === 'all' ? `of ${total} airports` : `busiest of ${total}`}`;
+  $('size').max = all.length - 1;
+  $('size').value = at;
+  $('size').style.setProperty('--at', along);
+  $('size').setAttribute('aria-valuetext', `${size} of ${total} airports`);
+  const n = inPool.filter(a => level(a.code) === LEARNED).length;
+  $('count').textContent = `${n} of ${size} learned`;
+  $('bar').style.width = `${n / (size || 1) * 100}%`;
+}
+let dragFrom = null;
+function resize(done) {
+  dragFrom ??= { on: S.on, own: !isBusiest(S.region) };
+  const elsewhere = [...dragFrom.on].filter(c => !here(byCode[c]));
+  S.on = new Set([...elsewhere, ...busiest(S.region, stops()[$('size').value])]);
+  refreshPool();
+  if (!done) {
+    renderAmount();
+    if (S.picking) syncTicks();
+    else if (S.mode === 'explore') renderList();
+    return redraw();
+  }
+  const before = dragFrom.on, undo = dragFrom.own ? () => undoPicks(before) : null;
+  dragFrom = null;
+  save();
+  if (S.picking) { syncTicks(); renderAmount(); redraw(); }
+  else if (S.mode === 'explore') { fitRegion(); render(); }
+  else { startRound(); toast(`New round from ${count(inPool.length)}.`, undo); return; }
+  if (undo) toast(`Now the busiest ${inPool.length}, in place of your own list.`, undo);
+}
+
+function select(code, fly) {
+  const a = byCode[code], [x, y] = px(a), k = view.k;
+  const away = S.region !== 'all' && a.region !== S.region;
+  if (away) enter('explore', inRegion[a.region].some(b => S.on.has(b.code)) ? a.region : 'all');
+  S.sel = code;
+  const hidden = away || x < 50 || y < 70 || x > W - 70 || y > H - 40;
+  if (fly && (hidden || closest(a, shown()) * k < 14)) flyToAirport(a);
+  render();
+}
+function step(by) {
+  const list = pool(), i = list.findIndex(a => a.code === S.sel);
+  select(list[(i + by + list.length) % list.length].code, true);
+}
+function enter(mode, region, picking = false) {
+  Object.assign(S, { mode, region, picking, before: null, query: picking ? S.query : '', resetting: false, round: null, phase: 'ask', picked: null });
+  refreshPool();
+  hover = focusCode = null;
+  canvas.classList.remove('hit');
+  hideToast();
+  save();
+  $('regions').querySelector(`[data-region="${region}"]`).scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (!picking && !inPool.length) {
+    openPicker();
+    return toast(S.on.size ? `Nothing selected in ${scopeName()} yet. Tick a few to start.` : 'Select at least one airport first.');
+  }
+  if (picking) { fitRegion(); return render(); }
+  if (mode !== 'explore') return startRound();
+  if (!pool().some(a => a.code === S.sel)) S.sel = pool()[0].code;
+  fitRegion();
+  render();
+}
+
+const DO = {
+  prev: () => step(-1), fwd: () => step(1), next, check: submit, again: startRound,
+  giveup: () => { if (S.mode === 'name') S.typed = ''; answer(false, S.mode === 'name' ? '' : null); },
+  hint: () => { S.hinted = true; type(current().code[0]); $('entry').focus({ preventScroll: true }); },
+  pick: openPicker, done: closePicker, share, all: () => bulk(true), none: () => bulk(false),
+  add: () => { setPicked([S.sel], true); render(); },
+  drop: () => {
+    if (S.on.size === 1) return toast('Keep at least one airport to practise.');
+    setPicked([S.sel], false);
+    if (inPool.length) return render();
+    const empty = scopeName(), code = S.sel;
+    enter('explore', 'all');
+    select(code, false);
+    toast(`That was the last one in ${empty}, so this is the whole world.`);
+  },
+  reset: () => { S.resetting = true; renderReset(); },
+  keep: () => { S.resetting = false; renderReset(); },
+  erase: () => { prog = {}; S.resetting = false; save(); render(); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const { mode, region, code, key } = b.dataset;
+  if (mode) enter(mode, S.region);
+  else if (region) enter(S.mode, region, S.picking);
+  else if (code) { if (S.mode === 'explore') select(code, true); else flyToAirport(byCode[code]); }
+  else if (key) type(key === 'del' ? S.typed.slice(0, -1) : S.typed + key);
+  else if (b.dataset.do) {
+    const act = b.dataset.do;
+    DO[act]();
+    if (act === 'add' || act === 'drop') $('body').querySelector('.level button')?.focus({ preventScroll: true });
+    if (act === 'prev' || act === 'fwd') $('body').querySelector(`[data-do="${act}"]`).focus({ preventScroll: true });
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'entry') type(e.target.value);
+  if (e.target.id === 'search') { S.query = e.target.value; S.picking ? renderTicks() : renderList(); }
+  if (e.target.id === 'size') resize(false);
+});
+$('size').addEventListener('change', () => resize(true));
+$('body').addEventListener('change', e => {
+  const box = e.target;
+  if (box.type !== 'checkbox') return;
+  setPicked(box.dataset.group ? listed().filter(a => a.region === box.dataset.group).map(a => a.code) : [box.value], box.checked);
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = e.target;
+  if (S.picking && e.key === 'Escape' && !S.query) return closePicker();
+  if (S.picking) {
+    if (el.id === 'search' && e.key === 'Enter') {
+      const list = listed(), hit = list.find(a => a.code === el.value.trim().toUpperCase()) || (list.length === 1 && list[0]);
+      if (hit) setPicked([hit.code], !inSet.has(hit));
+    }
+    return;
+  }
+  if (el.id === 'search') {
+    if (e.key === 'Enter') ($('rows').querySelector(`[data-code="${CSS.escape(el.value.trim().toUpperCase())}"]`) || $('rows').querySelector('.row'))?.click();
+    return;
+  }
+  if (S.mode === 'explore' && el !== canvas && el.id !== 'size' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return step(e.key === 'ArrowLeft' ? -1 : 1); }
+  if (S.mode === 'name' && S.phase === 'ask' && el.id !== 'entry' && /^[a-z]$/i.test(e.key)) $('entry').focus({ preventScroll: true });
+  if (e.key === 'Enter' && el.tagName !== 'BUTTON') {
+    e.preventDefault();
+    if (S.phase === 'answer') next(); else submit();
+  }
+});
+
+const zoomBy = f => { refit = null; layer.transition().duration(calm.matches ? 0 : 250).call(zoom.scaleBy, f); };
+$('zin').onclick = () => zoomBy(2);
+$('zout').onclick = () => zoomBy(0.5);
+$('zfit').onclick = () => fitRegion();
+
+/* ---------- start ---------- */
+
+$('regions').innerHTML = [['all', 'World'], ...REGIONS].map(([id, name]) => `<button data-region="${id}">${name}</button>`).join('');
+function measure() {
+  const was = { w: W, h: H }, box = $('map').getBoundingClientRect();
+  const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+  if (!box.width || !box.height || (box.width === W && box.height === H && ratio === dpr)) return;
+  W = box.width; H = box.height; dpr = ratio;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  zoom.scaleExtent([Math.min(W * 0.74, H / 0.62), K_MAX]);
+  if (!was.w) { readColors(); fitRegion(false); !inPool.length ? openPicker() : S.mode === 'explore' ? render() : startRound(); }
+  else if (refit) go(refit, false);
+  else go(() => ({ cx: (was.w / 2 - view.x) / view.k, cy: (was.h / 2 - view.y) / view.k, k: view.k }), false);
+  draw(performance.now());
+}
+openLink();
+measure();
+addEventListener('hashchange', openLink);
+const sizer = new ResizeObserver(measure);
+sizer.observe($('map'));
+
+const recolor = () => { readColors(); redraw(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+const themer = new MutationObserver(recolor);
+themer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+document.fonts.ready.then(redraw);
+}
+</script>
+</body>
+</html>
